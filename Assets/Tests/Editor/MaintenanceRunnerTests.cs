@@ -29,7 +29,7 @@ namespace AtMycelia.Tests
         }
 
         [Test]
-        public void SyncModules_RunInPriorityOrder_WithinTheCallingFrame()
+        public void NonYieldingModules_RunInPriorityOrder_WithinTheCallingFrame()
         {
             var late = new ScriptedModule("late", 5, _log);
             var early = new ScriptedModule("early", -5, _log);
@@ -43,18 +43,18 @@ namespace AtMycelia.Tests
         }
 
         [Test]
-        public void AsyncModule_ThatNeverYields_DoesNotDelayLaterModules()
+        public void NestedRoutine_ThatNeverYields_DoesNotDelayLaterModules()
         {
             var first = new ScriptedModule("first", 0, _log)
             {
-                SceneAsync = () => Immediate(_log, "first:async")
+                SceneScript = () => Immediate(_log, "first:script")
             };
             var second = new ScriptedModule("second", 1, _log);
             MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { first, second });
 
             MaintenanceRunner.RunSceneMaintenance();
 
-            CollectionAssert.AreEqual(new[] { "first:scene", "first:async", "second:scene" }, _log);
+            CollectionAssert.AreEqual(new[] { "first:scene", "first:script", "second:scene" }, _log);
             Assert.IsFalse(MaintenanceRunner.IsRunning);
         }
 
@@ -64,7 +64,7 @@ namespace AtMycelia.Tests
             var before = new ScriptedModule("before", -1, _log);
             var slow = new ScriptedModule("slow", 0, _log)
             {
-                SceneAsync = () => YieldOneFrame(_log, "slow:begin", "slow:end")
+                SceneScript = () => YieldOneFrame(_log, "slow:begin", "slow:end")
             };
             var after = new ScriptedModule("after", 1, _log);
             MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { after, slow, before });
@@ -89,7 +89,7 @@ namespace AtMycelia.Tests
             bool ready = false;
             var waiter = new ScriptedModule("waiter", 0, _log)
             {
-                SceneAsync = () => WaitThenLog(() => ready, _log, "waiter:resumed")
+                SceneScript = () => WaitThenLog(() => ready, _log, "waiter:resumed")
             };
             var after = new ScriptedModule("after", 1, _log);
             MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { waiter, after });
@@ -113,7 +113,7 @@ namespace AtMycelia.Tests
         {
             var nester = new ScriptedModule("nester", 0, _log)
             {
-                SceneAsync = () => Outer(_log)
+                SceneScript = () => Outer(_log)
             };
             MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { nester });
 
@@ -133,7 +133,7 @@ namespace AtMycelia.Tests
         {
             var slow = new ScriptedModule("slow", 0, _log)
             {
-                SceneAsync = () => YieldOneFrame(_log, "slow:begin", "slow:end")
+                SceneScript = () => YieldOneFrame(_log, "slow:begin", "slow:end")
             };
             MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { slow });
 
@@ -164,18 +164,18 @@ namespace AtMycelia.Tests
         {
             var module = new ScriptedModule("mod", 0, _log)
             {
-                StartupAsync = () => Immediate(_log, "mod:startupAsync"),
-                SceneAsync = () => Immediate(_log, "mod:sceneAsync")
+                StartupScript = () => Immediate(_log, "mod:startupScript"),
+                SceneScript = () => Immediate(_log, "mod:sceneScript")
             };
             MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { module });
 
             MaintenanceRunner.RunStartupMaintenance();
 
-            CollectionAssert.AreEqual(new[] { "mod:startup", "mod:startupAsync" }, _log);
+            CollectionAssert.AreEqual(new[] { "mod:startup", "mod:startupScript" }, _log);
         }
 
         [Test]
-        public void ModuleThatThrowsSynchronously_IsLogged_AndLaterModulesStillRun()
+        public void ModuleThatThrowsBeforeYielding_IsLogged_AndLaterModulesStillRun()
         {
             var faulty = new ScriptedModule("faulty", 0, _log) { ThrowInScene = true };
             var healthy = new ScriptedModule("healthy", 1, _log);
@@ -189,11 +189,11 @@ namespace AtMycelia.Tests
         }
 
         [Test]
-        public void ModuleThatThrowsMidAsync_IsLogged_AndLaterModulesStillRun()
+        public void ModuleThatThrowsAfterYielding_IsLogged_AndLaterModulesStillRun()
         {
             var faulty = new ScriptedModule("faulty", 0, _log)
             {
-                SceneAsync = () => ThrowAfterOneFrame(_log)
+                SceneScript = () => ThrowAfterOneFrame(_log)
             };
             var healthy = new ScriptedModule("healthy", 1, _log);
             MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { faulty, healthy });
@@ -207,11 +207,38 @@ namespace AtMycelia.Tests
         }
 
         [Test]
+        public void NullRoutine_IsTreatedAsNothingToDo()
+        {
+            var empty = new NonIteratorModule(0, () => null);
+            var after = new ScriptedModule("after", 1, _log);
+            MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { empty, after });
+
+            MaintenanceRunner.RunSceneMaintenance();
+
+            CollectionAssert.AreEqual(new[] { "after:scene" }, _log);
+            Assert.IsFalse(MaintenanceRunner.IsRunning);
+        }
+
+        [Test]
+        public void ModuleThatThrowsWhenCalled_IsLogged_AndLaterModulesStillRun()
+        {
+            var faulty = new NonIteratorModule(0, () => throw new InvalidOperationException("Boom"));
+            var healthy = new ScriptedModule("healthy", 1, _log);
+            MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { faulty, healthy });
+            LogAssert.Expect(LogType.Error, new Regex(@"\[MaintenanceRunner\].*RunSceneMaintenance failed"));
+
+            MaintenanceRunner.RunSceneMaintenance();
+
+            CollectionAssert.AreEqual(new[] { "healthy:scene" }, _log);
+            Assert.IsFalse(MaintenanceRunner.IsRunning);
+        }
+
+        [Test]
         public void UnsupportedYield_WarnsAndCountsAsOneFrame()
         {
             var odd = new ScriptedModule("odd", 0, _log)
             {
-                SceneAsync = () => YieldUnsupported(_log)
+                SceneScript = () => YieldUnsupported(_log)
             };
             MaintenanceRunner.SetModulesForTesting(new IMaintenanceModule[] { odd });
             LogAssert.Expect(LogType.Warning, new Regex(@"\[MaintenanceRunner\].*unsupported"));
@@ -233,7 +260,7 @@ namespace AtMycelia.Tests
             {
                 new ScriptedModule("slow", 0, _log)
                 {
-                    SceneAsync = () => YieldOneFrame(_log, "slow:begin", "slow:end")
+                    SceneScript = () => YieldOneFrame(_log, "slow:begin", "slow:end")
                 }
             });
             MaintenanceRunner.Completed += () => completedCount++;
@@ -255,7 +282,7 @@ namespace AtMycelia.Tests
             {
                 new ScriptedModule("slow", 0, _log)
                 {
-                    SceneAsync = () => YieldOneFrame(_log, "slow:begin", "slow:end")
+                    SceneScript = () => YieldOneFrame(_log, "slow:begin", "slow:end")
                 }
             });
             MaintenanceRunner.RunSceneMaintenance();
@@ -346,7 +373,7 @@ namespace AtMycelia.Tests
         /// A module whose behavior each test scripts. It deliberately has no public
         /// parameterless constructor, so the runner's real discovery never picks it up.
         /// </summary>
-        private sealed class ScriptedModule : IAsyncMaintenanceModule
+        private sealed class ScriptedModule : IMaintenanceModule
         {
             public ScriptedModule(string name, int priority, List<string> log)
             {
@@ -357,28 +384,55 @@ namespace AtMycelia.Tests
 
             public int Priority { get; }
             public bool ThrowInScene { get; set; }
-            public Func<IEnumerator> StartupAsync { get; set; }
-            public Func<IEnumerator> SceneAsync { get; set; }
+            public Func<IEnumerator> StartupScript { get; set; }
+            public Func<IEnumerator> SceneScript { get; set; }
 
-            public void RunStartup()
+            public IEnumerator RunStartup()
             {
                 _log.Add($"{_name}:startup");
+                var script = StartupScript?.Invoke();
+                if (script != null)
+                {
+                    yield return script;
+                }
             }
 
-            public void RunSceneMaintenance()
+            public IEnumerator RunSceneMaintenance()
             {
                 _log.Add($"{_name}:scene");
                 if (ThrowInScene)
                 {
                     throw new InvalidOperationException("Boom");
                 }
-            }
 
-            public IEnumerator RunStartupAsync() => StartupAsync?.Invoke();
-            public IEnumerator RunSceneMaintenanceAsync() => SceneAsync?.Invoke();
+                var script = SceneScript?.Invoke();
+                if (script != null)
+                {
+                    yield return script;
+                }
+            }
 
             private readonly string _name;
             private readonly List<string> _log;
+        }
+
+        /// <summary>
+        /// A module whose phases are plain methods rather than iterators, so they can
+        /// return null or throw at call time.
+        /// </summary>
+        private sealed class NonIteratorModule : IMaintenanceModule
+        {
+            public NonIteratorModule(int priority, Func<IEnumerator> phase)
+            {
+                Priority = priority;
+                _phase = phase;
+            }
+
+            public int Priority { get; }
+            public IEnumerator RunStartup() => _phase();
+            public IEnumerator RunSceneMaintenance() => _phase();
+
+            private readonly Func<IEnumerator> _phase;
         }
 
         private List<string> _log;

@@ -1,3 +1,6 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityObj = UnityEngine.Object;
 using UnityEngine;
 
 namespace AtMycelia.EditorExt
@@ -8,20 +11,19 @@ namespace AtMycelia.EditorExt
     /// </summary>
     public class BackwardsCompatibilityEnsurer : MaintenanceModule
     {
-        public override void RunSceneMaintenance()
+        public override IEnumerator RunSceneMaintenance()
         {
-#if UNITY_6000_OR_NEWER
-            var appliers = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
-#else
-            var appliers = Object.FindObjectsOfType<MonoBehaviour>();
-#endif
-            foreach (var applier in appliers)
+            IList<MonoBehaviour> potentialAppliers = UnityObj.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+
+            foreach (var mb in potentialAppliers)
             {
-                if (applier is IBackwardsCompatibilityApplier backwardsCompatibilityApplier)
+                if (mb is IBackwardsCompatibilityApplier confirmedApplier)
                 {
-                    backwardsCompatibilityApplier.ApplyBackwardsCompatibility();
+                    confirmedApplier.ApplyBackwardsCompatibility();
                 }
             }
+
+            yield break;
         }
     }
 }
