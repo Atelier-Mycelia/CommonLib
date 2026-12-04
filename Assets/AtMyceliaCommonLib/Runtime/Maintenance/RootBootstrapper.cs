@@ -23,6 +23,7 @@ namespace AtMycelia
             }
 
             Root = new GameObject(RootObjName);
+            Root.GetOrAddComponent<CommonLibManager>();
             Object.DontDestroyOnLoad(Root);
         }
 
