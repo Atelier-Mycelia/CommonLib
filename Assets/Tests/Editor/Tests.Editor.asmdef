@@ -4,7 +4,9 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "AtMycelia.Common.Core"
+        "AtMycelia.Common.Core",
+        "AtMycelia.Common.Editor",
+        "Tests"
     ],
     "includePlatforms": [
         "Editor"
