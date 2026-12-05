@@ -4,7 +4,9 @@ using System.Text.RegularExpressions;
 using AtMycelia.EditorExt;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityObj = UnityEngine.Object;
 
@@ -275,6 +277,30 @@ namespace AtMycelia.Tests
             Assert.AreEqual("id-inner", variantIds[1]);
             Assert.AreEqual("id-inner-child", variantIds[2]);
             Assert.AreNotEqual("id-second", variantIds[3]);
+        }
+        #endregion
+
+        #region Scenes
+        [Test]
+        public void SavedScene_IsLeftToTheSceneDeduplicator()
+        {
+            var holder = new GameObject("InScene");
+            try
+            {
+                holder.AddComponent<DummyUidBehaviour>().UniqueId = "id-a";
+
+                // As a copy, so that whatever scene is open stays as it was. Saving imports
+                // the file, and any error logged along the way fails the test.
+                Assert.IsTrue(EditorSceneManager.SaveScene(SceneManager.GetActiveScene(),
+                    $"{Folder}/Scene.unity", true));
+                Process("Scene.unity");
+
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                UnityObj.DestroyImmediate(holder);
+            }
         }
         #endregion
 

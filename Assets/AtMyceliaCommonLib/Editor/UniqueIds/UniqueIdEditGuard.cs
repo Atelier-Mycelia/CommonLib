@@ -56,7 +56,9 @@ namespace AtMycelia.EditorExt
         /// </summary>
         internal static bool IsSerializedAssetFile(string path)
         {
-            if (string.IsNullOrEmpty(path))
+            // Scenes pass the importer check below, but their objects can't be loaded as assets
+            if (string.IsNullOrEmpty(path) ||
+                path.EndsWith(".unity", System.StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
