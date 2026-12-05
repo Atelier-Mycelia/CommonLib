@@ -8,6 +8,7 @@ namespace AtMycelia
         private void Awake()
         {
             gameObject.AddComponent<Ticker>();
+            gameObject.AddComponent<ApplicationRelay>();
         }
     }
 }
