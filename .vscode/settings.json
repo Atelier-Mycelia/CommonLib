@@ -56,5 +56,6 @@
         "temp/": true,
         "Temp/": true
     },
-    "dotnet.defaultSolution": "AtMyceliaCommonLib.sln"
+    "dotnet.defaultSolution": "AtMyceliaCommonLib.sln",
+    "dotnet.preferCSharpExtension": true
 }

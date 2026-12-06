@@ -117,5 +117,14 @@ namespace AtMycelia.Events
         }
 
         public event UnityAction<GameObject> ParticleCollision = delegate { };
+
+        // Not on ICollisionEventNotifier, so existing implementers don't have to add it
+        protected virtual void OnParticleTrigger() => ParticleTrigger();
+
+        /// <summary>
+        /// Raised when a particle system on this object fires a trigger (it needs the Triggers
+        /// module enabled for Unity to send it).
+        /// </summary>
+        public event UnityAction ParticleTrigger = delegate { };
     }
 }
