@@ -3,8 +3,9 @@ using UnityEngine;
 namespace AtMycelia
 {
     /// <summary>
-    /// Prepares a persistent root GameObject for other systems by Atelier Mycelia
-    /// to attach <i>their</i> roots to. A clean Hierarchy is a happy Hierarchy!
+    /// Prepares a persistent root GameObject (with the Common Lib's manager) 
+    /// for other systems by Atelier Mycelia to attach <i>their</i> roots to.
+    /// A clean Hierarchy is a happy Hierarchy!
     /// </summary>
     public static class GameObjectRootBootstrapper
     {
